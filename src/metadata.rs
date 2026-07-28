@@ -7,7 +7,7 @@ use std::sync::Arc;
 use anyhow::{Result, anyhow, bail};
 use librespot::{
     core::{FileId, SpotifyUri, session::Session, spotify_id::SpotifyId},
-    metadata::{Album, Episode, Lyrics, Metadata, Playlist, Track, lyrics::SyncType},
+    metadata::{Album, Episode, Lyrics, Metadata, Playlist, Show, Track, lyrics::SyncType},
 };
 
 use crate::cli::FetchOpts;
@@ -215,6 +215,15 @@ pub async fn save_album_cover(
     match fetch_cover(session, &album.covers, cache).await {
         Some(bytes) => write_cover(&folder.join("cover.jpg"), &bytes),
         None => log::info!("album has no cover image; skipping artwork"),
+    }
+}
+
+/// Save a show's largest cover into `<folder>/cover.jpg` (best-effort). Reuses
+/// [`fetch_cover`] so the same bytes are cached for per-episode art embedding.
+pub async fn save_show_cover(session: &Session, show: &Show, folder: &Path, cache: &mut ArtCache) {
+    match fetch_cover(session, &show.covers, cache).await {
+        Some(bytes) => write_cover(&folder.join("cover.jpg"), &bytes),
+        None => log::info!("show has no cover image; skipping artwork"),
     }
 }
 

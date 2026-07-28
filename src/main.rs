@@ -11,7 +11,7 @@
 //! Usage:
 //!   downspot [--format wav|mp3|flac] [--fast] [-o <dir>] <input>
 //!   where <input> is a spotify: URI, an open.spotify.com URL, or a bare id,
-//!   referring to a track, episode, album, or playlist.
+//!   referring to a track, episode, album, playlist, or show.
 
 mod capture;
 mod cli;
@@ -32,7 +32,7 @@ use anyhow::{Context, Result, anyhow};
 use clap::{CommandFactory, Parser};
 use indicatif::MultiProgress;
 use librespot::core::session::Session;
-use librespot::metadata::{Album, Metadata, Playlist};
+use librespot::metadata::{Album, Metadata, Playlist, Show};
 use librespot::playback::{
     audio_backend,
     config::{AudioFormat, PlayerConfig},
@@ -171,6 +171,30 @@ async fn main() -> Result<()> {
             }
             recorder
                 .record_collection(&meta, &uris, &folder, &album.name)
+                .await?;
+        }
+        Target::Show(uri) => {
+            let show = Show::get(&meta, &uri)
+                .await
+                .map_err(|e| anyhow!("fetching show metadata: {e}"))?;
+            let folder = naming::collection_folder(&cfg.base_dir, &show.name, "show")?;
+            let uris: Vec<_> = show
+                .episodes
+                .iter()
+                .cloned()
+                .map(Into::<SpotifyUriType>::into)
+                .collect();
+            print_match(
+                &mp,
+                "Show",
+                &show.name,
+                Some(&format!("{} episodes → {}", uris.len(), folder.display())),
+            );
+            if cfg.fetch.cover {
+                recorder.save_show_cover(&meta, &show, &folder).await;
+            }
+            recorder
+                .record_collection(&meta, &uris, &folder, &show.name)
                 .await?;
         }
     }

@@ -28,22 +28,24 @@ impl From<SpotifyUri> for SpotifyUriType {
 }
 
 /// What the user's input refers to. A single item may be a track or a podcast/
-/// audiobook episode; playlists and albums are collections of tracks.
+/// audiobook episode; playlists and albums are collections of tracks, and a
+/// show is a collection of episodes.
 pub enum Target {
     Item(SpotifyUriType),
     Playlist(SpotifyUriType),
     Album(SpotifyUriType),
+    Show(SpotifyUriType),
 }
 
 impl TryFrom<&str> for Target {
     type Error = anyhow::Error;
 
     /// Detect whether the input refers to a single item (track or episode), a
-    /// playlist, or an album, and build its URI.
+    /// playlist, an album, or a show, and build its URI.
     ///
     /// Accepts `spotify:` URIs (any form),
-    /// `open.spotify.com/{track,episode,playlist,album}/<id>` URLs, and bare
-    /// base-62 ids (assumed to be tracks).
+    /// `open.spotify.com/{track,episode,playlist,album,show}/<id>` URLs, and
+    /// bare base-62 ids (assumed to be tracks).
     fn try_from(input: &str) -> Result<Self> {
         let input = input.trim();
 
@@ -56,8 +58,9 @@ impl TryFrom<&str> for Target {
                 }
                 uri @ SpotifyUri::Playlist { .. } => Ok(Target::Playlist(uri.into())),
                 uri @ SpotifyUri::Album { .. } => Ok(Target::Album(uri.into())),
+                uri @ SpotifyUri::Show { .. } => Ok(Target::Show(uri.into())),
                 _ => bail!(
-                    "unsupported spotify item type (expected a track, episode, playlist, or album)"
+                    "unsupported spotify item type (expected a track, episode, playlist, album, or show)"
                 ),
             };
         }
@@ -90,10 +93,15 @@ impl TryFrom<&str> for Target {
                             .map_err(|e| anyhow!("invalid album id '{id}': {e:?}"))?;
                         return Ok(Target::Album(SpotifyUri::Album { id }.into()));
                     }
+                    "show" => {
+                        let id = SpotifyId::from_base62(id)
+                            .map_err(|e| anyhow!("invalid show id '{id}': {e:?}"))?;
+                        return Ok(Target::Show(SpotifyUri::Show { id }.into()));
+                    }
                     _ => {}
                 }
             }
-            bail!("could not find a track, episode, playlist, or album id in '{input}'");
+            bail!("could not find a track, episode, playlist, album, or show id in '{input}'");
         }
 
         // Bare id: assume a track.

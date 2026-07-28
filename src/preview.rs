@@ -7,7 +7,7 @@ use std::path::Path;
 use anyhow::{Result, anyhow};
 use indicatif::MultiProgress;
 use librespot::core::session::Session;
-use librespot::metadata::{Album, Metadata, Playlist};
+use librespot::metadata::{Album, Metadata, Playlist, Show};
 
 use crate::cli::{Ext, FetchOpts};
 use crate::metadata::{ArtCache, fetch_item};
@@ -71,6 +71,25 @@ pub async fn preview(
                 "Album",
                 &album.name,
                 Some(&format!("{} tracks → {}", uris.len(), folder.display())),
+            );
+            preview_collection(session, &uris, &folder, ext, overwrite, opts).await;
+        }
+        Target::Show(uri) => {
+            let show = Show::get(session, &uri)
+                .await
+                .map_err(|e| anyhow!("fetching show metadata: {e}"))?;
+            let folder = base_dir.join(stem_or(&show.name, "show"));
+            let uris: Vec<SpotifyUriType> = show
+                .episodes
+                .iter()
+                .cloned()
+                .map(Into::<SpotifyUriType>::into)
+                .collect();
+            print_match(
+                &mp,
+                "Show",
+                &show.name,
+                Some(&format!("{} episodes → {}", uris.len(), folder.display())),
             );
             preview_collection(session, &uris, &folder, ext, overwrite, opts).await;
         }

@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use indicatif::{HumanDuration, MultiProgress, ProgressBar};
 use librespot::core::{SpotifyUri, session::Session};
-use librespot::metadata::Album;
+use librespot::metadata::{Album, Show};
 use librespot::playback::player::{Player, PlayerEvent, PlayerEventChannel};
 use tokio::sync::Semaphore;
 use tokio::task::JoinHandle;
@@ -20,7 +20,7 @@ use crate::cli::{Encoded, Ext, Mp3Rate, RunConfig, Sidecar};
 use crate::encode::encode_and_tag;
 use crate::m3u::M3uFile;
 use crate::m3u::{M3uEntry, M3uWriter};
-use crate::metadata::{ArtCache, ItemMeta, Tags, fetch_item, save_album_cover};
+use crate::metadata::{ArtCache, ItemMeta, Tags, fetch_item, save_album_cover, save_show_cover};
 use crate::naming::{PathPlan, plan_out_path, playlist_stem};
 use crate::resolve::SpotifyUriType;
 use crate::ui::{
@@ -90,6 +90,12 @@ impl<'a> Recorder<'a> {
     /// track later embeds the same bytes without re-fetching.
     pub async fn save_album_cover(&mut self, session: &Session, album: &Album, folder: &Path) {
         save_album_cover(session, album, folder, &mut self.art_cache).await;
+    }
+
+    /// Save a show's cover into `folder`, reusing the shared cache so each
+    /// episode later embeds the same bytes without re-fetching.
+    pub async fn save_show_cover(&mut self, session: &Session, show: &Show, folder: &Path) {
+        save_show_cover(session, show, folder, &mut self.art_cache).await;
     }
 
     /// Record a single already-fetched item into `out_path`.
